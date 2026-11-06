@@ -12,7 +12,7 @@ spec:
   project: infra
   source:
     repoURL: {{ index .Values "infra-services" "gitops_destination_repo" }}
-    targetRevision: HEAD
+    targetRevision:  {{ default "HEAD" (index .Values "infra-services" "fluent_bit_branch") }}
     path: helm/fluent-bit
     helm:
       valueFiles:
@@ -24,6 +24,7 @@ spec:
             create: true
             annotations:
               eks.amazonaws.com/role-arn: {{ index .Values "infra-services" "fluentbit_sa_role_arn" }}
+          region: {{ index .Values "infra-services" "region" }}
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: fluent-bit

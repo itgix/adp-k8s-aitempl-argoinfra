@@ -12,7 +12,7 @@ spec:
   project: infra
   source:
     repoURL: {{ index .Values "infra-services" "gitops_destination_repo" }}
-    targetRevision: HEAD
+    targetRevision:  {{ default "HEAD" (index .Values "infra-services" "karpenter_branch") }}
     path: helm/karpenter
     helm:
       valueFiles:
@@ -43,6 +43,15 @@ spec:
             - {{ index .Values "infra-services" "node_security_group" }}
           tags:
             karpenter.sh/discovery: {{ index .Values "infra-services" "eks_cluster_name" }}
+            Project: {{ index .Values "infra-services" "project_name" }}
+            Environment: {{ index .Values "infra-services" "environment" }}
+            CostCenter: na
+            Application: adp
+            aws-apn-id: "pc:5uhf95x0bz6d518p795cfi07s"
+          {{- if index .Values "infra-services" "karpenter_instance_type_enabled" }}
+          instanceType:
+            enabled: true
+          {{- end }}
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: karpenter
