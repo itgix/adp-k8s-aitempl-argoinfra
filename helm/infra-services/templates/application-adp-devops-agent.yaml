@@ -19,29 +19,17 @@ spec:
         - ../adp-devops-agent/values/{{ index .Values "infra-services" "environment" }}/{{ index .Values "infra-services" "region" }}/values.yaml
         - ../infra-services/values/{{ index .Values "infra-services" "environment" }}/{{ index .Values "infra-services" "region" }}/infra-facts.yaml
       values: |
+{{- with (index .Values "infra-services" "applications_destination_repo") }}
+        gitLabSettings:
+          GITOPS_REPO_URL: {{ . | quote }}
+          GITLAB_URL: {{ printf "%s://%s" (urlParse .).scheme (urlParse .).host | quote }}
+{{- end }}
+        infraContext:
+          INFRA_GITOPS_REPO_URL: {{ index .Values "infra-services" "gitops_destination_repo" | quote }}
+          INFRA_GITOPS_REVISION: {{ default "HEAD" (index .Values "infra-services" "default_policies_branch") | quote }}
         env:
         - name: QDRANT_URL
           value: "http://qdrant-vectordb.qdrant:6333/"
-        externalsecretEnv:
-          data:
-            - secretKey: password
-              remoteRef:
-                key: "{{ index .Values "infra-services" "region_short" }}-{{ index .Values "infra-services" "environment" }}-{{ index .Values "infra-services" "project_name" }}-qdrant-env-secret" 
-            - secretKey: GITLAB_TOKEN
-              remoteRef:
-                key: "{{ index .Values "infra-services" "region_short" }}-{{ index .Values "infra-services" "environment" }}-{{ index .Values "infra-services" "project_name" }}-gitlab-token-secret"
-            - secretKey: API_TOKEN
-              remoteRef:
-                key: "{{ index .Values "infra-services" "region_short" }}-{{ index .Values "infra-services" "environment" }}-{{ index .Values "infra-services" "project_name" }}-api-token-secret"
-            - secretKey: AWS_ACCESS_KEY_ID
-              remoteRef:
-                key: "{{ index .Values "infra-services" "region_short" }}-{{ index .Values "infra-services" "environment" }}-{{ index .Values "infra-services" "project_name" }}-aws-secret-access-key-id"
-            - secretKey: AWS_SECRET_ACCESS_KEY
-              remoteRef:
-                key: "{{ index .Values "infra-services" "region_short" }}-{{ index .Values "infra-services" "environment" }}-{{ index .Values "infra-services" "project_name" }}-aws-secret-access-key"
-            - secretKey: QDRANT__SERVICE__API_KEY
-              remoteRef:
-                key: "{{ index .Values "infra-services" "region_short" }}-{{ index .Values "infra-services" "environment" }}-{{ index .Values "infra-services" "project_name" }}-qdrant-env-secret" 
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: adp-devops-agent

@@ -11,17 +11,30 @@ data:
   LOG_LEVEL: {{ .Values.apiSettings.LOG_LEVEL | quote }}
   API_HOST: {{ .Values.apiSettings.API_HOST | quote }}
   API_PORT: {{ .Values.apiSettings.API_PORT | quote}}
-  API_TOKEN: {{ .Values.apiSettings.API_TOKEN | quote }}
 
   # AWS Bedrock (IRSA in K8s, or use keys for local testing)
   AWS_REGION: {{ .Values.awsSettings.AWS_REGION | quote}}
   BEDROCK_MODEL_ID: {{ .Values.awsSettings.BEDROCK_MODEL_ID | quote }}
   BEDROCK_MAX_TOKENS: {{ .Values.awsSettings.BEDROCK_MAX_TOKENS | quote }}
+  BEDROCK_READ_TIMEOUT_SECONDS: {{ .Values.awsSettings.BEDROCK_READ_TIMEOUT_SECONDS | quote }}
+  # Optional: an unset variable is None for the agent, an empty string fails its validation
+  {{- if ne (toString .Values.awsSettings.BEDROCK_REGION) "" }}
+  BEDROCK_REGION: {{ .Values.awsSettings.BEDROCK_REGION | quote }}
+  {{- end }}
+  {{- if ne (toString .Values.awsSettings.BEDROCK_EFFORT) "" }}
+  BEDROCK_EFFORT: {{ .Values.awsSettings.BEDROCK_EFFORT | quote }}
+  {{- end }}
+  {{- if ne (toString .Values.awsSettings.BEDROCK_TEMPERATURE) "" }}
   BEDROCK_TEMPERATURE: {{ .Values.awsSettings.BEDROCK_TEMPERATURE | quote }}
+  {{- end }}
 
   # GitLab Settings
+  {{- if .Values.gitLabSettings.GITLAB_URL }}
   GITLAB_URL: {{ .Values.gitLabSettings.GITLAB_URL | quote }}
+  {{- end }}
+  {{- if .Values.gitLabSettings.GITOPS_REPO_URL }}
   GITOPS_REPO_URL: {{ .Values.gitLabSettings.GITOPS_REPO_URL | quote }}
+  {{- end }}
   GITOPS_REPO_PATH: {{ .Values.gitLabSettings.GITOPS_REPO_PATH | quote}}
 
   # Qdrant Settings
@@ -43,6 +56,21 @@ data:
   # Indexing Settings
   AUTO_INDEX_ON_STARTUP: {{ .Values.indexingSettings.AUTO_INDEX_ON_STARTUP | quote }}
   INDEX_REFRESH_INTERVAL_HOURS: {{ .Values.indexingSettings.INDEX_REFRESH_INTERVAL_HOURS | quote }}
+
+  # Validation Settings
+  ENABLED_VALIDATORS: {{ .Values.validationSettings.ENABLED_VALIDATORS | quote }}
+  MAX_CORRECTION_ROUNDS: {{ .Values.validationSettings.MAX_CORRECTION_ROUNDS | quote }}
+
+  # Generation Settings
+  MAX_CONCURRENT_GENERATIONS: {{ .Values.generationSettings.MAX_CONCURRENT_GENERATIONS | quote }}
+
+  # Infra GitOps and policy context, passed by the infra-services Application from infra-facts; unset values are omitted
+  {{- range $key, $value := .Values.infraContext }}
+  {{- if $value }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  {{- end }}
+
   # Prompts Configuration
   PROMPTS_CONFIG_PATH: {{ .Values.promptsConfig.PROMPTS_CONFIG_PATH | quote }}
 

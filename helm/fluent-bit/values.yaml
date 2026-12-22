@@ -4,6 +4,8 @@ fluent-bit:
   # kind -- DaemonSet or Deployment
   kind: DaemonSet
 
+  # AWS "region" variable set in argo application
+
   # replicaCount -- Only applicable if kind=Deployment
   replicaCount: 1
 
@@ -200,13 +202,13 @@ fluent-bit:
       path: /api/v1/health
       port: http
 
-  resources: {}
-  #   limits:
-  #     cpu: 100m
-  #     memory: 128Mi
-  #   requests:
-  #     cpu: 100m
-  #     memory: 128Mi
+  resources:
+    limits:
+      cpu: 100m
+      memory: 200Mi
+    requests:
+      cpu: 100m
+      memory: 200Mi
 
   ## only available if kind is Deployment
   ingress:
@@ -410,7 +412,7 @@ fluent-bit:
       [OUTPUT]
           Name cloudwatch_logs
           Match *
-          region eu-central-1
+          region {{ .Values.region }}
           log_group_name container-platform-fbit-cloudwatch
           log_stream_prefix k8s-fluent-bit-
           auto_create_group On
