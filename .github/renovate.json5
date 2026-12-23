@@ -1,0 +1,91 @@
+// Repository-specific Renovate rules. Automerge (off), schedule, PR limit, dependency
+// dashboard and labels come from the self-hosted runner's global config, not from here.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  // Chart.yaml dependencies, image pins in the values files we own, and the regex managers below.
+  enabledManagers: ["helmv3", "helm-values", "custom.regex"],
+
+  // argo-cd is a vendored copy of the upstream chart, upgraded by hand (issue #283);
+  // charts/ holds vendored or `helm dependency build` subcharts, never edited directly.
+  ignorePaths: ["helm/argo-cd/**", "**/charts/**"],
+
+  customManagers: [
+    {
+      // ADP agent image in private ECR; the runner injects ECR credentials through hostRules.
+      customType: "regex",
+      managerFilePatterns: ["helm/adp-agent/values.yaml"],
+      matchStrings: ["image:\\s*(?<depName>\\d+\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/itgix/itgix-adp-agent):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+    },
+    {
+      // Split registry/repository/version image keys of both aliased instances (readonly and write).
+      customType: "regex",
+      managerFilePatterns: ["helm/kubernetes-mcp-server/values.yaml"],
+      matchStrings: ["registry:\\s*quay\\.io\\s*\\n\\s*repository:\\s*containers/kubernetes_mcp_server\\s*\\n\\s*version:\\s*(?<currentValue>\\S+)"],
+      depNameTemplate: "quay.io/containers/kubernetes_mcp_server",
+      datasourceTemplate: "docker",
+    },
+    {
+      // rag-demo backend tags are bare build numbers, ordered as integers.
+      customType: "regex",
+      managerFilePatterns: ["helm/rag-demo/values.yaml"],
+      matchStrings: ["image:\\s*(?<depName>public\\.ecr\\.aws/f3k1j9c5/rag-demo-backend):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+      versioningTemplate: "regex:^(?<major>\\d+)$",
+    },
+    {
+      // rag-demo CX tags are verNN build numbers, ordered as integers.
+      customType: "regex",
+      managerFilePatterns: ["helm/rag-demo/values.yaml"],
+      matchStrings: ["ragdemoCXimage:\\s*(?<depName>public\\.ecr\\.aws/f3k1j9c5/rag-demo):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+      versioningTemplate: "regex:^ver(?<major>\\d+)$",
+    },
+  ],
+
+  packageRules: [
+    // helm-values is an allow-list: manager file patterns add to Renovate's defaults rather than
+    // replacing them, so every values file is disabled here and the ones we own are re-enabled below.
+    { matchManagers: ["helm-values"], enabled: false },
+    // Hand-written values with explicit image tags; the rest are upstream copies or have no image pin.
+    {
+      matchManagers: ["helm-values"],
+      matchFileNames: ["helm/adp-devops-agent/values.yaml", "helm/fluent-bit/values.yaml"],
+      enabled: true,
+    },
+
+    // `latest` is not a version (busybox test image in fluent-bit).
+    { matchCurrentValue: "latest", enabled: false },
+
+    // Major updates get an extra label on top of the global ones.
+    { matchUpdateTypes: ["major"], addLabels: ["major"] },
+
+    // The values file carries a copy of the agent's prompts, which must follow the image tag.
+    {
+      matchDepNames: ["709825985650.dkr.ecr.us-east-1.amazonaws.com/itgix/itgix-adp-devops-agent"],
+      prBodyNotes: [
+        "`prompts` in `helm/adp-devops-agent/values.yaml` is a copy of `config/prompts.yaml` from the adp-devops-agent repository: sync it with the new tag before merging this bump.",
+      ],
+    },
+
+    // One PR per chart: the chart dependency and the image pins in its directory are grouped under its name.
+    { matchFileNames: ["helm/adp-agent/**"], groupName: "adp-agent" },
+    { matchFileNames: ["helm/adp-devops-agent/**"], groupName: "adp-devops-agent" },
+    { matchFileNames: ["helm/backstage/**"], groupName: "backstage" },
+    { matchFileNames: ["helm/external-dns/**"], groupName: "external-dns" },
+    { matchFileNames: ["helm/external-secrets-operator/**"], groupName: "external-secrets-operator" },
+    { matchFileNames: ["helm/fluent-bit/**"], groupName: "fluent-bit" },
+    { matchFileNames: ["helm/kube-prometheus-stack/**"], groupName: "kube-prometheus-stack" },
+    { matchFileNames: ["helm/kubernetes-mcp-server/**"], groupName: "kubernetes-mcp-server" },
+    { matchFileNames: ["helm/kyverno/**"], groupName: "kyverno" },
+    { matchFileNames: ["helm/kyverno-policies/**"], groupName: "kyverno-policies" },
+    { matchFileNames: ["helm/loki/**"], groupName: "loki" },
+    { matchFileNames: ["helm/metrics-server/**"], groupName: "metrics-server" },
+    { matchFileNames: ["helm/policy-reporter/**"], groupName: "policy-reporter" },
+    { matchFileNames: ["helm/qdrant-vectordb/**"], groupName: "qdrant-vectordb" },
+    { matchFileNames: ["helm/rag-demo/**"], groupName: "rag-demo" },
+    { matchFileNames: ["helm/tempo/**"], groupName: "tempo" },
+    { matchFileNames: ["helm/vpa/**"], groupName: "vpa" },
+  ],
+}

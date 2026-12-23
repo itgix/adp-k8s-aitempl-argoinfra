@@ -147,3 +147,41 @@ The `kyverno` check reads the infra GitOps repo at `INFRA_GITOPS_REVISION` with 
 There is no environment or region setting: the agent takes the target environment and region from the request and the application's `values/<env>/<region>/` folders.
 
 The agent's GitOps repository (`GITOPS_REPO_URL`) and GitLab URL (`GITLAB_URL`, the `<scheme>://<host>` of that repository) come from `applications_destination_repo` in infra-facts, set by the `infra-services` Application. When the key is unset neither variable is rendered, and the agent (v1.2.1 and later) refuses to start because `GITOPS_REPO_URL` is required.
+
+# Dependency updates (Renovate)
+
+A self-hosted Renovate run (scheduled pipeline) opens pull requests against this template
+repository for Helm chart and container image updates. The repository-specific rules live in
+`.github/renovate.json5`; the schedule, PR limit, dependency dashboard and labels come from the
+runner's global configuration. Renovate PRs are never auto-merged: each one is reviewed, merged
+and released with a tag like any other change. The installer does not copy `.github/` into
+customer GitOps repositories, so Renovate only ever runs against this template.
+
+Tracked:
+
+- Chart dependencies in every `helm/*/Chart.yaml`, one PR per chart directory named after the
+  chart. Major updates get the extra label `major`.
+- Image tags in the values files we write ourselves: `helm/adp-devops-agent/values.yaml` (private
+  ECR) and `helm/fluent-bit/values.yaml`. An adp-devops-agent PR reminds the reviewer to sync the
+  `prompts` copy in that values file with the new tag.
+- Image strings that the values parser cannot see, through regex managers:
+  `adpagent.image` in `helm/adp-agent/values.yaml` (private ECR), both `image.version` keys
+  (`readonly` and `write`) in `helm/kubernetes-mcp-server/values.yaml`, updated together with the
+  chart dependency in one PR, and `image` and `ragdemoCXimage` in `helm/rag-demo/values.yaml`,
+  whose build-number tags (`31`, `ver19`) are compared as integers.
+
+Deliberately not tracked:
+
+- `helm/argo-cd/`, a vendored copy of the upstream chart that is upgraded by hand (issue #283),
+  and every `charts/` subdirectory.
+- The other values files. Most are full copies of upstream defaults (kube-prometheus-stack, loki,
+  tempo, qdrant-vectordb, ...), whose image tags follow the chart version; the rest are short
+  overrides without image pins.
+- `latest` tags, and the sample manifests under `manifests/`.
+
+To track a new image: if it sits in a hand-written values file under the usual
+`image.repository`/`image.tag` keys, add that file to the `helm-values` allow-list rule in
+`.github/renovate.json5`. If it is a single `image: <name>:<tag>` string or lives in a template,
+add a `customManagers` entry with a `managerFilePatterns` entry for the file and a `matchStrings`
+regex that captures `depName` and `currentValue` (JavaScript regex syntax, no lookbehind). Never
+point Renovate at a full upstream copy of a values file or manifest.
