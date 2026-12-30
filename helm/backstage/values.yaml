@@ -86,9 +86,10 @@ backstage:
           - host: github.com
             token: ${GITHUB_TOKEN}
         gitlab:
-          - host: gitlab.itgix.com   # your GitLab host or cloud gitlab.com
-            baseUrl: https://gitlab.itgix.com
-            apiBaseUrl: https://gitlab.itgix.com/api/v4
+          # The Application sets GITLAB_INTEGRATION_HOST when the applications repo is on a GitLab host.
+          - host: ${GITLAB_INTEGRATION_HOST:-gitlab.com}
+            baseUrl: https://${GITLAB_INTEGRATION_HOST:-gitlab.com}
+            apiBaseUrl: https://${GITLAB_INTEGRATION_HOST:-gitlab.com}/api/v4
             token: ${GITLAB_TOKEN}
 
 
@@ -118,6 +119,7 @@ backstage:
             sampleStaticParam: "testValue"
           secrets:
             region: ${CLOUD_REGION}
+            repoHost: ${GIT_APP_HOST}
             repoName: ${GIT_APP_REPO}
             repoOwner: ${GIT_APP_OWNER}
 
