@@ -77,6 +77,7 @@
     { matchFileNames: ["helm/external-dns/**"], groupName: "external-dns" },
     { matchFileNames: ["helm/external-secrets-operator/**"], groupName: "external-secrets-operator" },
     { matchFileNames: ["helm/fluent-bit/**"], groupName: "fluent-bit" },
+    { matchFileNames: ["helm/kafka-operator/**"], groupName: "kafka-operator" },
     { matchFileNames: ["helm/kube-prometheus-stack/**"], groupName: "kube-prometheus-stack" },
     { matchFileNames: ["helm/kubernetes-mcp-server/**"], groupName: "kubernetes-mcp-server" },
     { matchFileNames: ["helm/kyverno/**"], groupName: "kyverno" },
