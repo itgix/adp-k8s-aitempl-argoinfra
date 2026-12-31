@@ -1,4 +1,6 @@
 {{- if index .Values "infra-services" "enable_prometheus_stack" }}
+{{- $infraServices := index .Values "infra-services" }}
+{{- $grafanaIngressHost := index $infraServices "grafana_ingress_host" | default (printf "%s-%s-grafana-%s.%s" (index $infraServices "project_name") (index $infraServices "region") (index $infraServices "environment") (index $infraServices "dns_main_domain")) }}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -32,8 +34,9 @@ spec:
             sidecar:
               dashboards:
                 provider:
-                allowUiUpdates: true
-                disableDelete: true
+                  name: dashboardsProvider
+                  allowUiUpdates: true
+                  disableDelete: true
             #assertNoLeakedSecrets: false
             # grafana.ini:
             #   server:
@@ -54,28 +57,44 @@ spec:
                     memory: 100Mi
             ingress:
               enabled: true
-              ingressClassName: alb
+              ingressClassName: {{ include "infra-services.ingressClassName" (dict "infraServices" $infraServices "app" "grafana") }}
               annotations:
-                kubernetes.io/ingress.class: alb
-                external-dns.alpha.kubernetes.io/hostname: grafana-{{ index .Values "infra-services" "region" }}.{{ index .Values "infra-services" "dns_main_domain" }}
-                alb.ingress.kubernetes.io/actions.response-503: |
-                  {"type":"fixed-response","fixedResponseConfig":{"contentType":"text/plain","statusCode":"503","messageBody":"503 Service Unavailable"}}
-                alb.ingress.kubernetes.io/actions.ssl-redirect: '{"Type": "redirect", "RedirectConfig":
-                  { "Protocol": "HTTPS", "Port": "443", "StatusCode": "HTTP_301"}}'
-                alb.ingress.kubernetes.io/group.name: public
-                alb.ingress.kubernetes.io/healthcheck-path: /
-                alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
-                alb.ingress.kubernetes.io/scheme: internet-facing
-                alb.ingress.kubernetes.io/success-codes: 200-404
-                alb.ingress.kubernetes.io/target-type: ip
+{{ include "infra-services.ingressAnnotations" (dict "infraServices" $infraServices "app" "grafana" "host" $grafanaIngressHost) | nindent 16 }}
               hosts:
-                - grafana.{{ index .Values "infra-services" "dns_main_domain" }}
+                - {{ $grafanaIngressHost }}
               path: /
               port: 80
               # tls:
               #   - secretName: grafana-ingress-tls     ### Secret must exist
               #     hosts:
               #     - < DOMAIN NAME >
+{{- if index $infraServices "enable_keycloak" }}
+{{- $keycloakIssuer := include "infra-services.keycloakIssuer" (dict "infraServices" $infraServices) }}
+            envFromSecrets:
+              - name: grafana-oidc-keycloak
+                optional: false
+            grafana.ini:
+              server:
+                root_url: https://{{ $grafanaIngressHost }}/
+              auth:
+                disable_login_form: false
+              auth.generic_oauth:
+                enabled: true
+                name: Keycloak
+                allow_sign_up: true
+                client_id: grafana
+                scopes: openid profile email groups
+                auth_url: {{ $keycloakIssuer }}/protocol/openid-connect/auth
+                token_url: {{ $keycloakIssuer }}/protocol/openid-connect/token
+                api_url: {{ $keycloakIssuer }}/protocol/openid-connect/userinfo
+                signout_redirect_url: {{ $keycloakIssuer }}/protocol/openid-connect/logout
+                login_attribute_path: preferred_username
+                email_attribute_path: email
+                groups_attribute_path: groups
+                role_attribute_path: "contains(groups[*], 'platform-admins') && 'Admin' || contains(groups[*], 'platform-developers') && 'Editor' || 'Viewer'"
+                use_pkce: true
+                use_refresh_token: true
+{{- end }}
           defaultRules:
             rules:
               kubeScheduler: false
@@ -100,96 +119,9 @@ spec:
               enabled: false
             serviceMonitor:
               enabled: false
-          alertmanager:
-            ingress:
-              enabled: true
-              ingressClassName: alb
-              annotations:
-                kubernetes.io/ingress.class: alb
-                external-dns.alpha.kubernetes.io/hostname: alertmanager.{{ index .Values "infra-services" "dns_main_domain" }}
-                alb.ingress.kubernetes.io/actions.response-503: |
-                  {"type":"fixed-response","fixedResponseConfig":{"contentType":"text/plain","statusCode":"503","messageBody":"503 Service Unavailable"}}
-                alb.ingress.kubernetes.io/actions.ssl-redirect: '{"Type": "redirect", "RedirectConfig":
-                  { "Protocol": "HTTPS", "Port": "443", "StatusCode": "HTTP_301"}}'
-                alb.ingress.kubernetes.io/group.name: public
-                alb.ingress.kubernetes.io/healthcheck-path: /
-                alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
-                alb.ingress.kubernetes.io/scheme: internet-facing
-                alb.ingress.kubernetes.io/success-codes: 200-404
-                alb.ingress.kubernetes.io/target-type: ip
-              hosts:
-                - alertmanager.{{ index .Values "infra-services" "dns_main_domain" }}
-              paths:
-                - /*
-              port: 80
-            # config:
-            #   global:
-            #     pagerduty_url: 'https://events.eu.pagerduty.com/generic/2010-04-15/create_event.json'
-            #   route:
-            #     group_wait: 30s
-            #     repeat_interval: 1h
-            #     group_interval: 5m
-            #     receiver: 'itgixP1'
-            #     routes:
-            #       - matchers:
-            #           - 'alertname=KubeMemoryOvercommit'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'alertname=KubeCPUOvercommit'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'alertname=PrometheusRuleFailures'
-            #         receiver: 'null'  
-            #       - matchers:
-            #           - 'severity=info'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'severity=none'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'severity=warning'
-            #         receiver: 'itgixWarnings'
-            #       - matchers:
-            #         - 'alertname=Watchdog'
-            #       receiver: 'metamon_aks_prod'
-            #       repeat_interval: 5m                  
-            #   receivers:
-            #     - name: 'null'
-            #     - name: 'itgixWarnings'
-            #       pagerduty_configs:
-            #       - send_resolved: true
-            #         service_key: '7fd55b64cbfb4806d1339daeee3c636e'
-            #         url: 'https://events.eu.pagerduty.com/generic/2010-04-15/create_event.json'
-
-            #         - name: 'itgixP2'
-            #         pagerduty_configs:
-            #         - send_resolved: true
-            #           service_key: '34fd648bc369470bd1ee2c64264bca42'
-            #           url: 'https://events.eu.pagerduty.com/generic/2010-04-15/create_event.json'
           prometheus:
             tls:
               enabled: false
-            ingress:
-              enabled: true
-              ingressClassName: alb
-              annotations:
-                kubernetes.io/ingress.class: alb
-                external-dns.alpha.kubernetes.io/hostname: prometheus.{{ index .Values "infra-services" "dns_main_domain" }}
-                alb.ingress.kubernetes.io/actions.response-503: |
-                  {"type":"fixed-response","fixedResponseConfig":{"contentType":"text/plain","statusCode":"503","messageBody":"503 Service Unavailable"}}
-                alb.ingress.kubernetes.io/actions.ssl-redirect: '{"Type": "redirect", "RedirectConfig":
-                  { "Protocol": "HTTPS", "Port": "443", "StatusCode": "HTTP_301"}}'
-                alb.ingress.kubernetes.io/group.name: public
-                alb.ingress.kubernetes.io/healthcheck-path: /
-                alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
-                alb.ingress.kubernetes.io/scheme: internet-facing
-                alb.ingress.kubernetes.io/success-codes: 200-404
-                alb.ingress.kubernetes.io/target-type: ip
-              hosts:
-                - prometheus.{{ index .Values "infra-services" "dns_main_domain" }}
-              paths:
-                - /*
-              port: 80
             prometheusSpec:        
               scrapeInterval: 1m 
               storageSpec:
@@ -214,8 +146,21 @@ spec:
               serviceMonitorSelectorNilUsesHelmValues: false
           prometheusOperator:
             admissionWebhooks:
+              annotations:
+                argocd.argoproj.io/hook: PreSync
+                argocd.argoproj.io/hook-delete-policy: HookSucceeded
               patch:
-                enabled: true 
+                enabled: true
+                annotations:
+                  argocd.argoproj.io/hook: PreSync
+                  argocd.argoproj.io/hook-delete-policy: HookSucceeded
+              mutatingWebhookConfiguration:
+                annotations:
+                  argocd.argoproj.io/hook: PreSync
+              validatingWebhookConfiguration:
+                annotations:
+                  argocd.argoproj.io/hook: PreSync
+                enabled: true
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: monitoring
@@ -236,6 +181,12 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true
       - PruneLast=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
   revisionHistoryLimit: 3
 {{- end }}
 

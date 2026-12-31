@@ -103,14 +103,217 @@ Three optional `infra-services` Applications are shipped, all disabled by defaul
 
 | Key | Default | Effect |
 |---|---|---|
-| `enable_kyverno` | `false` | Deploys Kyverno (`helm/kyverno`, chart 3.5.2) into the `kyverno` namespace. |
-| `enable_default_policies` | `false` | Deploys the best-practices policies (`helm/kyverno-policies`, chart 0.2.0), `validationFailureAction: Audit`. Requires `enable_kyverno`. |
+| `enable_kyverno` | `false` | Deploys Kyverno (`helm/kyverno`, chart 3.10.0, Kyverno 1.20) into the `kyverno` namespace. |
+| `enable_default_policies` | `false` | Deploys the best-practices policies in `helm/kyverno-policies`, in Audit mode. Requires `enable_kyverno`. |
 | `enable_policy_reporter` | `false` | Deploys Policy Reporter with its UI (`helm/policy-reporter`, chart 2.24.1) behind an ALB ingress. |
-| `policy_reporter_ingress_annotations` | `{}` | Extra ingress annotations for Policy Reporter, merged over the built-in ALB annotations (this template is AWS only). |
+| `policy_reporter_ingress_annotations` | `{}` | Extra ingress annotations for Policy Reporter, merged last over the built-in ALB annotations; see [Ingress and service account overrides](#ingress-and-service-account-overrides). |
 | `policy_reporter_ingress_host` | `policies-<project>-<environment>-<region>.<dns_main_domain>` | Optional host override for the Policy Reporter ingress. |
 | `kyverno_branch`, `default_policies_branch`, `policy_reporter_branch` | `HEAD` | Optional git revision of the destination GitOps repo each Application tracks. |
 
 Per-environment overrides go in `helm/<kyverno|kyverno-policies|policy-reporter>/values/<environment>/<region>/values.yaml`.
+
+## Policy set
+
+`helm/kyverno-policies` holds the policies as `ValidatingPolicy` templates (`policies.kyverno.io/v1`).
+By default these run, all in Audit mode: `disable-automount-service-account-token`,
+`disable-pod-automount-service-account-token`, `disable-service-discovery`,
+`disallow-default-namespace`, `disallow-empty-ingress-host`, `prevent-naked-pods`,
+`require-requests-limits`, `require-ro-root-fs`, `restrict-node-port` and
+`restrict-service-external-ips`. Optional, under `kyverno-policies:` in the environment values:
+
+```yaml
+kyverno-policies:
+  validationFailureAction: Audit        # Enforce denies; also per category or per policy
+  policyCategories:
+    additional:
+      enabled: true                     # disallow-privileged-containers, psp-restrict-adding-capabilities, require-pod-probes
+  policies:
+    requireLabels:
+      requiredLabels: {team: "?*"}      # require-labels is only rendered when set
+    restrictImageRegistries:
+      allowedRegistries: [ghcr.io/]     # restrict-image-registries is only rendered when set
+```
+
+**Upgrade notes (Kyverno 3.5.2 to 3.10.0).**
+
+- **Kyverno 1.20 no longer enforces `ClusterPolicy`, `Policy`, `CleanupPolicy`, `ClusterCleanupPolicy`
+  and `kyverno.io` `PolicyException`,** and denies creating or changing them. The chart normally blocks
+  the upgrade while such objects exist; this template acknowledges the change
+  (`upgrade.acknowledgeLegacyPoliciesNotEnforced: true`), so **the upgrade does not stop and your own
+  policies silently lose effect**. List them first and migrate them with the
+  [Kyverno migration guide](https://kyverno.io/docs/guides/migration-to-cel/):
+
+  ```bash
+  kubectl get clusterpolicies,policies,cleanuppolicies,clustercleanuppolicies -A
+  kubectl get policyexceptions.kyverno.io -A
+  ```
+
+- The default policies no longer come from the lablabs chart. `require-requests-limits` is new;
+  `require-labels` and `restrict-image-registries` need the settings above. The default
+  `failurePolicy` changes from `Fail` to `Ignore`.
+- Only the policies named in this section exist. Settings for other lablabs policies or categories
+  (`podSecurityBaseline`, `podSecurityRestricted`, `other`, `sample`), and `rulesOverride`, `exclude`
+  and `validationFailureActionOverrides`, are ignored without an error.
+- Requests from `kube-system` service accounts and nodes, and resources in `kube-system`,
+  `kube-public` and `kube-node-lease`, are excluded from Kyverno.
+
+# Kafka operator (Strimzi, optional)
+
+`enable_kafka_operator: true` deploys the Strimzi cluster operator (`helm/kafka-operator`) into the
+`strimzi-system` namespace. It installs the operator only and watches all namespaces; Kafka clusters
+are created by application repos in their own namespace. `kafka_operator_branch` overrides the
+targetRevision.
+
+# CloudNativePG operator (optional)
+
+`enable_cloudnative_pg: true` deploys the CloudNativePG operator (`helm/cloudnative-pg`) into the
+`cnpg-system` namespace. It is also deployed when `enable_keycloak` is on, unless
+`enable_keycloak_external_db` is `true`. `cloudnative_pg_branch` overrides the targetRevision. The
+barman backup plugin and cert-manager are not part of this template.
+
+# Keycloak SSO (optional)
+
+`enable_keycloak: true` deploys Keycloak (`helm/keycloak`) into the `keycloak` namespace, with a realm
+defined as code and OIDC clients for ArgoCD and, when `enable_prometheus_stack` is on, Grafana.
+Backstage does not use Keycloak; its guest login is unchanged.
+
+| Key | Default | Effect |
+|---|---|---|
+| `enable_keycloak` | `false` | Deploys Keycloak, and CloudNativePG for its database. |
+| `enable_keycloak_ha` | `false` | Two Keycloak replicas and three database instances. |
+| `enable_keycloak_external_db` | `false` | Skips the bundled database, see below. |
+| `keycloak_realm` | `adp` | Realm name. |
+| `enable_keycloak_public_alb` | `false` | Puts the ingress in the `public` ALB group. |
+| `keycloak_branch` | `HEAD` | targetRevision of `helm/keycloak`. |
+
+The host is `<project>-<region>-keycloak-<environment>.<dns_main_domain>` and cannot be overridden: the
+installer writes the same issuer into the ArgoCD OIDC configuration. That needs an installer version
+that supports `enable_keycloak`. Members of `platform-admins` are admins in ArgoCD and Grafana;
+`platform-developers` are read-only in ArgoCD and editors in Grafana.
+
+External Secrets (`external_secrets_enabled`) is required: it generates the passwords and client
+secrets inside the cluster. Read the realm admin password with:
+
+```bash
+kubectl -n keycloak get secret keycloak-realm-admin -o jsonpath='{.data.password}' | base64 -d
+```
+
+- **The Keycloak database has no backup configured.** Losing its volumes loses all users and settings
+  that are not in the realm definition.
+- **External database mode is not automated.** With `enable_keycloak_external_db: true`, supply the
+  secret `keycloak-db-app` (key `password`) in the `keycloak` namespace yourself, for example with an
+  ExternalSecret, and set the host in the environment values. Without both, Keycloak does not start:
+
+  ```yaml
+  # helm/keycloak/values/<env>/<region>/values.yaml
+  keycloakx:
+    database:
+      hostname: db.example.com
+      database: keycloak
+      username: keycloak
+  ```
+
+# Loki and Tempo upgrade notes
+
+Both charts now come from `https://grafana-community.github.io/helm-charts`. Before syncing, render them
+with your environment values files.
+
+**Loki, chart 6.18.0 to 21.6.7 (Loki 3.2 to 3.7).**
+
+- The bucket names, region and IAM role still come from
+  `helm/loki/values/<env>/<region>/values.yaml`; the chart does not render without the bucket names.
+- `deploymentMode` stays `SimpleScalable`, so `read`, `write` and `backend` settings keep working. The
+  upstream default is now `Monolithic`, and `SimpleScalable` is removed in Loki 4.
+- The v13 schema entry from 2024-11-11 is unchanged. Never edit or remove a schema entry that already
+  has data; add a new one with a future date.
+- **Unknown top-level keys under `loki:` now fail the render.** Remove `minio`, `enterprise`,
+  `enterpriseGateway`, `adminApi`, `kubectlImage` and `clusterLabelOverride` from the environment
+  values. The [chart README](https://github.com/grafana-community/helm-charts/tree/main/charts/loki#upgrading)
+  lists the other renamed values, mainly under `monitoring`.
+- The gateway and the caches now run under their own service accounts.
+
+A new environment can run the smaller Monolithic mode instead. With one replica the replication factor
+must be 1, otherwise writes fail:
+
+```yaml
+# helm/loki/values/<env>/<region>/values.yaml, next to the bucket settings
+loki:
+  deploymentMode: Monolithic
+  singleBinary: {replicas: 1}
+  read: {replicas: 0}
+  write: {replicas: 0}
+  backend: {replicas: 0}
+  loki:
+    commonConfig:
+      replication_factor: 1
+```
+
+Do not switch an existing environment this way: it removes the read, write and backend pods in one step.
+The chart has a transitional mode, `Monolithic<->SimpleScalable`.
+
+**Tempo, chart 1.14.0 to 3.2.2 (Tempo 2.6 to 3.1).**
+
+- **The HTTP port changes from 3100 to 3200.** Update Grafana data sources and other clients of
+  `tempo.monitoring:3100`. Do not set `http_listen_port` back to 3100: the service and the probes always
+  use 3200. The OTLP and Jaeger ports are unchanged; the OpenCensus port is gone.
+- Tempo 3 has no ingester or compactor. `tempo.ingester` is replaced by `tempo.liveStore`,
+  `tempo.global_overrides` by `tempo.overrides`, the old `tempo.overrides` by
+  `tempo.per_tenant_overrides`, and `tempo.memBallastSizeMbs` is removed. Removed keys are
+  ignored without an error, and `tempo.overrides` now means the defaults for all tenants.
+- Persistence is off by default, so a restart, including this upgrade, drops stored traces. An
+  environment with persistence or an object store should follow the
+  [Tempo 3 migration guide](https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/migrate-to-3/) first.
+
+# Ingress and service account overrides
+
+Backstage, Grafana, Keycloak and Policy Reporter ingresses, and the external-dns and external-secrets service
+accounts, accept overrides from the environment YAML (through `infra-facts.yaml`). The key names are
+the same as in the standard template; only the AWS ones exist here, because this template is AWS only.
+Later keys win, and maps are merged over the built-in annotations:
+
+| Setting | Keys, broadest to most specific |
+|---|---|
+| Ingress class (default `alb`) | `ingress_class_name`, `aws_ingress_class_name`, `<app>_ingress_class_name` |
+| Ingress annotations | `ingress_annotations`, `aws_ingress_annotations`, `<app>_ingress_annotations` |
+| Service account annotations | `service_account_annotations`, `aws_service_account_annotations`, `external_dns_service_account_annotations` or `external_secrets_service_account_annotations` |
+
+`<app>` is `backstage`, `grafana`, `keycloak` or `policy_reporter`. Further keys:
+
+| Key | Default | Effect |
+|---|---|---|
+| `grafana_ingress_host` | `<project>-<region>-grafana-<environment>.<dns_main_domain>` | Grafana host, used for the ingress rule and the external-dns record. |
+| `grafana_ingress_group_name` | `public` | ALB ingress group of Grafana. |
+| `grafana_ingress_scheme` | `internet-facing` | ALB scheme of Grafana. |
+| `grafana_load_balancer_attributes` | not set | `alb.ingress.kubernetes.io/load-balancer-attributes` of the Grafana ingress. |
+| `enable_backstage_public_alb`, `enable_keycloak_public_alb` | not set, `false` | `true` puts Backstage or Keycloak in the `public` ALB ingress group instead of its own ALB. |
+
+```yaml
+grafana_ingress_host: grafana.example.com
+aws_ingress_annotations:
+  alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+```
+
+The Qdrant and RAG demo ingresses do not read these keys.
+
+**Upgrade notes.**
+
+- **The Grafana URL changes** from `grafana.<dns_main_domain>` to
+  `<project>-<region>-grafana-<environment>.<dns_main_domain>`. Set
+  `grafana_ingress_host: grafana.<dns_main_domain>` to keep the old one. Before, the ingress rule and
+  the external-dns annotation named different hosts.
+- **Prometheus and Alertmanager are no longer exposed.** Their ingresses, and the
+  `prometheus.<dns_main_domain>` and `alertmanager.<dns_main_domain>` hosts, are gone. Use a
+  port-forward:
+
+  ```bash
+  kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090
+  kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9093
+  ```
+
+- **The external-dns domain filter now takes effect.** It read `main_domain`, which is not an AWS
+  environment config key, so the filter was empty and external-dns managed every hosted zone it could
+  reach. It now uses `dns_main_domain`: records for hosts outside that domain are neither created,
+  updated nor removed any more. Check for such hosts before upgrading.
 
 # adp-devops-agent validation settings
 
@@ -215,7 +418,8 @@ Tracked:
 - Image strings that the values parser cannot see, through regex managers:
   `adpagent.image` in `helm/adp-agent/values.yaml` (private ECR), both `image.version` keys
   (`readonly` and `write`) in `helm/kubernetes-mcp-server/values.yaml`, updated together with the
-  chart dependency in one PR, and `image` and `ragdemoCXimage` in `helm/rag-demo/values.yaml`,
+  chart dependency in one PR, `configCli.image` in `helm/keycloak/values.yaml` (only tags for the same
+  Keycloak version are proposed), and `image` and `ragdemoCXimage` in `helm/rag-demo/values.yaml`,
   whose build-number tags (`31`, `ver19`) are compared as integers.
 
 Deliberately not tracked:

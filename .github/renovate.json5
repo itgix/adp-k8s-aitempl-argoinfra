@@ -12,6 +12,14 @@
 
   customManagers: [
     {
+      // keycloak-config-cli tag is <cli>-<keycloak>; only tags for the same Keycloak version are proposed.
+      customType: "regex",
+      managerFilePatterns: ["helm/keycloak/values.yaml"],
+      matchStrings: ["image:\\s*(?<depName>docker\\.io/adorsys/keycloak-config-cli):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>\\d+\\.\\d+\\.\\d+)$",
+    },
+    {
       // ADP agent image in private ECR; the runner injects ECR credentials through hostRules.
       customType: "regex",
       managerFilePatterns: ["helm/adp-agent/values.yaml"],
@@ -73,13 +81,15 @@
     { matchFileNames: ["helm/adp-agent/**"], groupName: "adp-agent" },
     { matchFileNames: ["helm/adp-devops-agent/**"], groupName: "adp-devops-agent" },
     { matchFileNames: ["helm/backstage/**"], groupName: "backstage" },
+    { matchFileNames: ["helm/cloudnative-pg/**"], groupName: "cloudnative-pg" },
     { matchFileNames: ["helm/external-dns/**"], groupName: "external-dns" },
     { matchFileNames: ["helm/external-secrets-operator/**"], groupName: "external-secrets-operator" },
     { matchFileNames: ["helm/fluent-bit/**"], groupName: "fluent-bit" },
+    { matchFileNames: ["helm/kafka-operator/**"], groupName: "kafka-operator" },
+    { matchFileNames: ["helm/keycloak/**"], groupName: "keycloak" },
     { matchFileNames: ["helm/kube-prometheus-stack/**"], groupName: "kube-prometheus-stack" },
     { matchFileNames: ["helm/kubernetes-mcp-server/**"], groupName: "kubernetes-mcp-server" },
     { matchFileNames: ["helm/kyverno/**"], groupName: "kyverno" },
-    { matchFileNames: ["helm/kyverno-policies/**"], groupName: "kyverno-policies" },
     { matchFileNames: ["helm/loki/**"], groupName: "loki" },
     { matchFileNames: ["helm/metrics-server/**"], groupName: "metrics-server" },
     { matchFileNames: ["helm/policy-reporter/**"], groupName: "policy-reporter" },

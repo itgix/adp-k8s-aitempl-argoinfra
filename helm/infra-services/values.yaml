@@ -14,7 +14,27 @@ infra-services:
   enable_kyverno: false
   enable_default_policies: false
   enable_policy_reporter: false
+  enable_cloudnative_pg: false
+  enable_kafka_operator: false
+  enable_keycloak: false
+  enable_keycloak_ha: false
+  enable_keycloak_external_db: false
+  enable_keycloak_public_alb: false
+  keycloak_realm: adp
+
+  # Shared ingress defaults. Each map is merged from broadest to most specific:
+  # ingress_annotations, aws_ingress_annotations, <app>_ingress_annotations.
+  ingress_class_name: ""
+  aws_ingress_class_name: ""
+  ingress_annotations: {}
+  aws_ingress_annotations: {}
+  backstage_ingress_annotations: {}
   policy_reporter_ingress_annotations: {}
+  grafana_ingress_annotations: {}
+  service_account_annotations: {}
+  aws_service_account_annotations: {}
+  external_dns_service_account_annotations: {}
+  external_secrets_service_account_annotations: {}
 
   #AI
   qdrant_vectordb: true

@@ -1,4 +1,6 @@
 {{- if index .Values "infra-services" "backstage_enabled" }}
+{{- $infraServices := index .Values "infra-services" }}
+{{- $backstageIngressHost := index $infraServices "backstage_ingress_host" | default (printf "%s-%s-backstage-%s.%s" (index $infraServices "project_name") (index $infraServices "region") (index $infraServices "environment") (index $infraServices "dns_main_domain")) }}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -23,14 +25,14 @@ spec:
             image:
               registry: {{ index .Values "infra-services" "backstage_image_registry" | default "709825985650.dkr.ecr.us-east-1.amazonaws.com" }}
               repository: {{ index .Values "infra-services" "backstage_image_repository" | default "itgix/itgix-adp-backstage" }}
-              tag: {{ index .Values "infra-services" "backstage_image_tag" | default "v1.3.2" }}
+              tag: {{ index .Values "infra-services" "backstage_image_tag" | default "v1.3.3" }}
             extraEnvVars:
               - name: CLOUD_REGION
                 value: {{ index .Values "infra-services" "region" | quote }}
               - name: APP_BASE_URL
-                value: https://{{ index .Values "infra-services" "backstage_ingress_host" | default (printf "%s-%s-backstage-%s.%s" (index .Values "infra-services" "project_name") (index .Values "infra-services" "region") (index .Values "infra-services" "environment") (index .Values "infra-services" "dns_main_domain")) }}
+                value: https://{{ $backstageIngressHost }}
               - name: BACKEND_BASE_URL
-                value: https://{{ index .Values "infra-services" "backstage_ingress_host" | default (printf "%s-%s-backstage-%s.%s" (index .Values "infra-services" "project_name") (index .Values "infra-services" "region") (index .Values "infra-services" "environment") (index .Values "infra-services" "dns_main_domain")) }}
+                value: https://{{ $backstageIngressHost }}
 
 {{- /* Any http(s) URL with at least <owner>/<repo> in its path; the owner may be a nested GitLab group. */}}
 {{- $repoUrl := index .Values "infra-services" "applications_destination_repo" | default "" | trimSuffix "/" }}
@@ -61,14 +63,10 @@ spec:
               - backstage-secrets
           ingress:
             enabled: true
-            className: alb
-            host: {{ index .Values "infra-services" "backstage_ingress_host" | default (printf "%s-%s-backstage-%s.%s" (index .Values "infra-services" "project_name") (index .Values "infra-services" "region") (index .Values "infra-services" "environment") (index .Values "infra-services" "dns_main_domain")) }}
+            className: {{ include "infra-services.ingressClassName" (dict "infraServices" $infraServices "app" "backstage") }}
+            host: {{ $backstageIngressHost }}
             annotations:
-              alb.ingress.kubernetes.io/scheme: internet-facing
-              alb.ingress.kubernetes.io/target-type: ip
-              alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
-              alb.ingress.kubernetes.io/ssl-redirect: '443'
-              alb.ingress.kubernetes.io/target-group-attributes: stickiness.enabled=true,stickiness.lb_cookie.duration_seconds=86400
+{{ include "infra-services.ingressAnnotations" (dict "infraServices" $infraServices "app" "backstage" "host" $backstageIngressHost) | nindent 14 }}
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: backstage
