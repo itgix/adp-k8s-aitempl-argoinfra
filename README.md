@@ -158,7 +158,7 @@ The Qdrant and RAG demo ingresses do not read these keys.
   kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9093
   ```
 
-- **The external-dns domain filter now takes effect.** It read `main_domain`, which is not an
+- **The external-dns domain filter now takes effect.** It read `main_domain`, which is not an AWS
   environment config key, so the filter was empty and external-dns managed every hosted zone it could
   reach. It now uses `dns_main_domain`: records for hosts outside that domain are neither created,
   updated nor removed any more. Check for such hosts before upgrading.
