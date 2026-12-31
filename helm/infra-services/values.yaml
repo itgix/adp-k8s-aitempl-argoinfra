@@ -14,6 +14,7 @@ infra-services:
   enable_kyverno: false
   enable_default_policies: false
   enable_policy_reporter: false
+  enable_cloudnative_pg: false
 
   # Shared ingress defaults. Each map is merged from broadest to most specific:
   # ingress_annotations, <cloud>_ingress_annotations, <app>_ingress_annotations.

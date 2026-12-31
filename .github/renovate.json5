@@ -73,6 +73,7 @@
     { matchFileNames: ["helm/adp-agent/**"], groupName: "adp-agent" },
     { matchFileNames: ["helm/adp-devops-agent/**"], groupName: "adp-devops-agent" },
     { matchFileNames: ["helm/backstage/**"], groupName: "backstage" },
+    { matchFileNames: ["helm/cloudnative-pg/**"], groupName: "cloudnative-pg" },
     { matchFileNames: ["helm/external-dns/**"], groupName: "external-dns" },
     { matchFileNames: ["helm/external-secrets-operator/**"], groupName: "external-secrets-operator" },
     { matchFileNames: ["helm/fluent-bit/**"], groupName: "fluent-bit" },
