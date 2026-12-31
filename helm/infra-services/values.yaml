@@ -23,7 +23,7 @@ infra-services:
   keycloak_realm: adp
 
   # Shared ingress defaults. Each map is merged from broadest to most specific:
-  # ingress_annotations, <cloud>_ingress_annotations, <app>_ingress_annotations.
+  # ingress_annotations, aws_ingress_annotations, <app>_ingress_annotations.
   ingress_class_name: ""
   aws_ingress_class_name: ""
   ingress_annotations: {}

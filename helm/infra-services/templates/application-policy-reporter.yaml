@@ -25,7 +25,7 @@ spec:
           ingress:
             className: {{ include "infra-services.ingressClassName" (dict "infraServices" $infraServices "app" "policy_reporter") }}
             annotations:
-{{ include "infra-services.ingressAnnotations" (dict "infraServices" $infraServices "app" "policy_reporter" "host" $policyReporterIngressHost "managedCertificateName" "policy-reporter" "frontendConfigName" "policy-reporter") | nindent 14 }}
+{{ include "infra-services.ingressAnnotations" (dict "infraServices" $infraServices "app" "policy_reporter" "host" $policyReporterIngressHost) | nindent 14 }}
             hosts:
             - host: {{ $policyReporterIngressHost }}
               paths:

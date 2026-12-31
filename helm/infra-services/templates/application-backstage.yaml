@@ -66,7 +66,7 @@ spec:
             className: {{ include "infra-services.ingressClassName" (dict "infraServices" $infraServices "app" "backstage") }}
             host: {{ $backstageIngressHost }}
             annotations:
-{{ include "infra-services.ingressAnnotations" (dict "infraServices" $infraServices "app" "backstage" "host" $backstageIngressHost "managedCertificateName" "backstage" "frontendConfigName" "backstage") | nindent 14 }}
+{{ include "infra-services.ingressAnnotations" (dict "infraServices" $infraServices "app" "backstage" "host" $backstageIngressHost) | nindent 14 }}
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: backstage

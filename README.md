@@ -268,7 +268,7 @@ The chart has a transitional mode, `Monolithic<->SimpleScalable`.
 
 Backstage, Grafana, Keycloak and Policy Reporter ingresses, and the external-dns and external-secrets service
 accounts, accept overrides from the environment YAML (through `infra-facts.yaml`). The key names are
-the same as in the standard template. This template is AWS only, so `aws_` is the only cloud prefix.
+the same as in the standard template; only the AWS ones exist here, because this template is AWS only.
 Later keys win, and maps are merged over the built-in annotations:
 
 | Setting | Keys, broadest to most specific |
