@@ -90,7 +90,6 @@
     { matchFileNames: ["helm/kube-prometheus-stack/**"], groupName: "kube-prometheus-stack" },
     { matchFileNames: ["helm/kubernetes-mcp-server/**"], groupName: "kubernetes-mcp-server" },
     { matchFileNames: ["helm/kyverno/**"], groupName: "kyverno" },
-    { matchFileNames: ["helm/kyverno-policies/**"], groupName: "kyverno-policies" },
     { matchFileNames: ["helm/loki/**"], groupName: "loki" },
     { matchFileNames: ["helm/metrics-server/**"], groupName: "metrics-server" },
     { matchFileNames: ["helm/policy-reporter/**"], groupName: "policy-reporter" },
