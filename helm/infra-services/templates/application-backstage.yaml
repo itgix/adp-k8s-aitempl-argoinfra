@@ -23,7 +23,7 @@ spec:
             image:
               registry: {{ index .Values "infra-services" "backstage_image_registry" | default "709825985650.dkr.ecr.us-east-1.amazonaws.com" }}
               repository: {{ index .Values "infra-services" "backstage_image_repository" | default "itgix/itgix-adp-backstage" }}
-              tag: {{ index .Values "infra-services" "backstage_image_tag" | default "v1.3.2" }}
+              tag: {{ index .Values "infra-services" "backstage_image_tag" | default "v1.3.3" }}
             extraEnvVars:
               - name: CLOUD_REGION
                 value: {{ index .Values "infra-services" "region" | quote }}
