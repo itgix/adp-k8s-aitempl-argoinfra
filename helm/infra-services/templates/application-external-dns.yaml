@@ -1,4 +1,6 @@
 {{- if index .Values "infra-services" "external_dns_enabled" }}
+{{- $infraServices := index .Values "infra-services" }}
+{{- $externalDnsAnnotations := dict "eks.amazonaws.com/role-arn" (printf "arn:aws:iam::%v:role/%v-external-dns" (index $infraServices "aws_account_id") (index $infraServices "eks_cluster_name")) }}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -25,7 +27,7 @@ spec:
           serviceAccount:
             name: "external-dns-sa"
             annotations:
-              eks.amazonaws.com/role-arn: arn:aws:iam::{{ index .Values "infra-services" "aws_account_id" }}:role/{{ index .Values "infra-services" "eks_cluster_name" }}-external-dns    
+{{ include "infra-services.serviceAccountAnnotations" (dict "infraServices" $infraServices "app" "external_dns" "defaultAnnotations" $externalDnsAnnotations) | nindent 14 }}
           txtOwnerId: {{ index .Values "infra-services" "environment" }}-{{ index .Values "infra-services" "region" }}-{{ index .Values "infra-services" "dns_hosted_zone" }}
   destination:
     server: 'https://kubernetes.default.svc'

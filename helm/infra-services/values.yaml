@@ -14,7 +14,20 @@ infra-services:
   enable_kyverno: false
   enable_default_policies: false
   enable_policy_reporter: false
+
+  # Shared ingress defaults. Each map is merged from broadest to most specific:
+  # ingress_annotations, <cloud>_ingress_annotations, <app>_ingress_annotations.
+  ingress_class_name: ""
+  aws_ingress_class_name: ""
+  ingress_annotations: {}
+  aws_ingress_annotations: {}
+  backstage_ingress_annotations: {}
   policy_reporter_ingress_annotations: {}
+  grafana_ingress_annotations: {}
+  service_account_annotations: {}
+  aws_service_account_annotations: {}
+  external_dns_service_account_annotations: {}
+  external_secrets_service_account_annotations: {}
 
   #AI
   qdrant_vectordb: true
