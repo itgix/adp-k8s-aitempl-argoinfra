@@ -122,50 +122,6 @@ spec:
               paths:
                 - /*
               port: 80
-            # config:
-            #   global:
-            #     pagerduty_url: 'https://events.eu.pagerduty.com/generic/2010-04-15/create_event.json'
-            #   route:
-            #     group_wait: 30s
-            #     repeat_interval: 1h
-            #     group_interval: 5m
-            #     receiver: 'itgixP1'
-            #     routes:
-            #       - matchers:
-            #           - 'alertname=KubeMemoryOvercommit'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'alertname=KubeCPUOvercommit'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'alertname=PrometheusRuleFailures'
-            #         receiver: 'null'  
-            #       - matchers:
-            #           - 'severity=info'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'severity=none'
-            #         receiver: 'null'
-            #       - matchers:
-            #           - 'severity=warning'
-            #         receiver: 'itgixWarnings'
-            #       - matchers:
-            #         - 'alertname=Watchdog'
-            #       receiver: 'metamon_aks_prod'
-            #       repeat_interval: 5m                  
-            #   receivers:
-            #     - name: 'null'
-            #     - name: 'itgixWarnings'
-            #       pagerduty_configs:
-            #       - send_resolved: true
-            #         service_key: '7fd55b64cbfb4806d1339daeee3c636e'
-            #         url: 'https://events.eu.pagerduty.com/generic/2010-04-15/create_event.json'
-
-            #         - name: 'itgixP2'
-            #         pagerduty_configs:
-            #         - send_resolved: true
-            #           service_key: '34fd648bc369470bd1ee2c64264bca42'
-            #           url: 'https://events.eu.pagerduty.com/generic/2010-04-15/create_event.json'
           prometheus:
             tls:
               enabled: false
