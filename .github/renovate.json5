@@ -12,6 +12,14 @@
 
   customManagers: [
     {
+      // keycloak-config-cli tag is <cli>-<keycloak>; only tags for the same Keycloak version are proposed.
+      customType: "regex",
+      managerFilePatterns: ["helm/keycloak/values.yaml"],
+      matchStrings: ["image:\\s*(?<depName>docker\\.io/adorsys/keycloak-config-cli):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>\\d+\\.\\d+\\.\\d+)$",
+    },
+    {
       // ADP agent image in private ECR; the runner injects ECR credentials through hostRules.
       customType: "regex",
       managerFilePatterns: ["helm/adp-agent/values.yaml"],
@@ -78,6 +86,7 @@
     { matchFileNames: ["helm/external-secrets-operator/**"], groupName: "external-secrets-operator" },
     { matchFileNames: ["helm/fluent-bit/**"], groupName: "fluent-bit" },
     { matchFileNames: ["helm/kafka-operator/**"], groupName: "kafka-operator" },
+    { matchFileNames: ["helm/keycloak/**"], groupName: "keycloak" },
     { matchFileNames: ["helm/kube-prometheus-stack/**"], groupName: "kube-prometheus-stack" },
     { matchFileNames: ["helm/kubernetes-mcp-server/**"], groupName: "kubernetes-mcp-server" },
     { matchFileNames: ["helm/kyverno/**"], groupName: "kyverno" },

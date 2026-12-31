@@ -149,6 +149,17 @@ order: ingress_annotations, <cloud>_ingress_annotations,
 
 
 {{/*
+Keycloak host and OIDC issuer. Must match idp-installer build_argocd_values.
+*/}}
+{{- define "infra-services.keycloakHost" -}}
+{{- printf "%s-%s-keycloak-%s.%s" (index .infraServices "project_name") (index .infraServices "region") (index .infraServices "environment") (index .infraServices "dns_main_domain") -}}
+{{- end -}}
+{{- define "infra-services.keycloakIssuer" -}}
+{{- printf "https://%s/realms/%s" (include "infra-services.keycloakHost" .) (default "adp" (index .infraServices "keycloak_realm")) -}}
+{{- end -}}
+
+
+{{/*
 Merge service-account annotations from broadest to most specific:
 service_account_annotations, <cloud>_service_account_annotations,
 <app>_service_account_annotations.

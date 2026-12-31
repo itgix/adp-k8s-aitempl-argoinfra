@@ -16,6 +16,11 @@ infra-services:
   enable_policy_reporter: false
   enable_cloudnative_pg: false
   enable_kafka_operator: false
+  enable_keycloak: false
+  enable_keycloak_ha: false
+  enable_keycloak_external_db: false
+  enable_keycloak_public_alb: false
+  keycloak_realm: adp
 
   # Shared ingress defaults. Each map is merged from broadest to most specific:
   # ingress_annotations, <cloud>_ingress_annotations, <app>_ingress_annotations.
